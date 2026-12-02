@@ -6142,7 +6142,7 @@ case "$1" in
 		_CRU_CmdHandler_ STATUS
 		exit 0
 	;;
-	postupdate)
+	postupdate|setversion)
 		Create_Dirs
 		Create_Symlinks
 		_MoveToSharedLibsDir_
