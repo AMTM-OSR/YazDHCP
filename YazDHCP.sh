@@ -13,7 +13,7 @@
 ##    Forked from https://github.com/jackyaz/YazDHCP    ##
 ##                                                      ##
 ##########################################################
-# Last Modified: 2026-Nov-23
+# Last Modified: 2026-Dec-02
 #---------------------------------------------------------
 
 #############################################
@@ -32,7 +32,7 @@
 ### Start of script variables ###
 readonly SCRIPT_NAME="YazDHCP"
 readonly SCRIPT_VERSION="v1.3.0"
-readonly SCRIPT_VERSTAG="26112323"
+readonly SCRIPT_VERSTAG="26120214"
 SCRIPT_BRANCH="develop"
 SCRIPT_REPO="https://raw.githubusercontent.com/AMTM-OSR/${SCRIPT_NAME}/$SCRIPT_BRANCH"
 
@@ -1882,6 +1882,25 @@ Auto_Startup()
 	esac
 }
 
+##------------------------------------------##
+## Modified by ExtremeFiretop [2026-Dec-02] ##
+##------------------------------------------##
+# Ensure an existing DNSMasq configuration ends with a newline.
+_Ensure_DNSMasqConfigNewline_()
+{
+    [ -s "$1" ] || return 0
+    local lineCOUNT  recordCOUNT
+    lineCOUNT="$(wc -l < "$1")" || return 1
+    recordCOUNT="$(grep -c '^' "$1")" || return 1
+    # wc counts newlines; grep also counts an unterminated last line.
+    if [ "$lineCOUNT" -lt "$recordCOUNT" ]
+    then
+        printf '\n' >> "$1" || return 1
+        dnsmasqConfigCHANGED=true
+    fi
+    return 0
+}
+
 ##----------------------------------------##
 ## Modified by Martinski W. [2026-Sep-12] ##
 ##----------------------------------------##
@@ -2188,6 +2207,7 @@ _SetUp_DNSMasqConfigAddFiles_()
            ! echo "$configFName" | grep -qE '^dnsmasq-[1-9][0-9]?[.]conf[.]add'
         then continue
         fi
+        _Ensure_DNSMasqConfigNewline_ "$configAddFPath" || return 1
 
         if grep -qE "^domain=.+" "$configAddFPath" && \
            { [ -z "$LAN_DomainName" ] || \
@@ -2218,6 +2238,7 @@ _SetUp_DNSMasqConfigAddFiles_()
         [ -s "$configAddFPath" ] && \
         mv -f "$configAddFPath" "${configAddFPath}.ORIG.BKUP"
     done
+    return 0
 }
 
 ##-------------------------------------##
@@ -2406,6 +2427,7 @@ Auto_DNSMASQ()
 	#----------#
     theConfigFilePath="/etc/dnsmasq.conf"
 	configAddFilePath="${JFFS_Configs_Dir}/dnsmasq.conf.add"
+	_Ensure_DNSMasqConfigNewline_ "$configAddFilePath" || return 1
     ADDN_HostsFilePath="$SCRIPT_DIR/.hostnames"
     DHCP_HostsFilePath="$SCRIPT_DIR/.staticlist"
     DHCP_OptnsFilePath="$SCRIPT_DIR/.optionslist"
@@ -2483,7 +2505,7 @@ Auto_DNSMASQ()
     fi
     localizeQueriesOptn=""
 
-	_SetUp_DNSMasqConfigAddFiles_
+	_SetUp_DNSMasqConfigAddFiles_ || return 1
 
 	gnInfoStr="$(_Get_GuestNetwork_SubnetInfo_)"
 	if [ "${#gnInfoStr}" -eq 0 ]
